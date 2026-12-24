@@ -18,7 +18,9 @@
         --radius: 18px;
       }
 
-      * {
+      *,
+      *::before,
+      *::after {
         box-sizing: border-box;
       }
 
@@ -57,13 +59,13 @@
         overflow: hidden;
       }
 
-      /* Canvas Cover Card */
+      /* Canvas Cover Card: compact height sufficient for text */
       .cover {
         position: relative;
         width: 100%;
-        flex: 1 1 auto;
-        min-height: 360px;
-        max-height: calc(96dvh - 32px);
+        height: 220px;
+        min-height: 200px;
+        flex: 0 0 auto;
         border-radius: var(--radius);
         overflow: hidden;
         border: 1px solid rgba(227, 186, 89, 0.45);
@@ -71,6 +73,8 @@
       }
 
       canvas#coverCanvas {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         display: block;
@@ -81,7 +85,6 @@
         display: flex;
         flex-direction: column;
         min-height: 0;
-        flex: 1 1 auto;
         gap: 10px;
       }
 
@@ -133,7 +136,7 @@
       .arena {
         position: relative;
         width: 100%;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
         min-height: 0;
         border-radius: var(--radius);
         overflow-y: auto;
@@ -142,11 +145,11 @@
       }
 
       .stage-panel {
-        height: 100%;
-        min-height: 100%;
+        height: auto;
+        min-height: 0;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: flex-start;
       }
 
       .quiz-box {
@@ -186,7 +189,6 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        height: 100%;
         justify-content: space-between;
       }
 
@@ -255,7 +257,6 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        height: 100%;
         justify-content: space-between;
       }
 
@@ -303,29 +304,32 @@
         background: var(--crimson);
       }
 
+      /* Letter: shrink-wrapped to text content */
       .letter {
-        padding: 22px;
+        padding: 20px 22px;
         background: var(--cream);
         color: var(--ink);
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        gap: 10px;
-        height: 100%;
+        justify-content: flex-start;
+        gap: 8px;
+        height: auto;
+        min-height: 0;
+        border-radius: var(--radius);
       }
 
       .letter h2 {
         margin: 0;
         color: var(--crimson);
-        font-size: 1.28rem;
+        font-size: 1.24rem;
       }
       .letter p {
         margin: 0;
-        line-height: 1.6;
-        font-size: 0.98rem;
+        line-height: 1.55;
+        font-size: 0.96rem;
       }
       .letter .sign {
-        margin-top: 4px;
+        margin-top: 2px;
         font-weight: 600;
         text-align: right;
       }
@@ -449,10 +453,10 @@
             <div class="feedback" id="memFeedback"></div>
           </div>
 
-          <!-- Stage 2: 5x5 Sequence Puzzles (6 rounds) -->
+          <!-- Stage 2: 5x5 Sequence Puzzles (5 rounds) -->
           <div id="view2" class="stage-panel seq-wrap hidden">
             <div class="seq-hud">
-              <span>Puzzle: <strong id="seqRound">1</strong> / 6 (5x5)</span>
+              <span>Puzzle: <strong id="seqRound">1</strong> / 5 (5x5)</span>
               <span class="timer" id="seqTimer">Time: 50s</span>
             </div>
             <div class="seq-grid" id="seqGrid"></div>
@@ -513,12 +517,11 @@
         ],
         seqGridN: 5,
         seqPuzzles: [
-          { len: 2, hint: "Puzzle 1/6: 2 cells" },
-          { len: 3, hint: "Puzzle 2/6: 3 cells" },
-          { len: 4, hint: "Puzzle 3/6: 4 cells" },
-          { len: 5, hint: "Puzzle 4/6: 5 cells" },
-          { len: 6, hint: "Puzzle 5/6: 6 cells" },
-          { len: 6, hint: "Puzzle 6/6: 6 cells" },
+          { len: 2, hint: "Puzzle 1/5: 2 cells" },
+          { len: 3, hint: "Puzzle 2/5: 3 cells" },
+          { len: 4, hint: "Puzzle 3/5: 4 cells" },
+          { len: 5, hint: "Puzzle 4/5: 5 cells" },
+          { len: 6, hint: "Puzzle 5/5: 6 cells" },
         ],
         seqTimeLimit: 50,
         stages: [
@@ -540,9 +543,9 @@
           },
           {
             label: "Chapter III · The Lanterns",
-            title: "Six Verses of Light",
+            title: "Five Verses of Light",
             prompt:
-              "Listen to the 5x5 lanterns, then answer all six sequences in the same breath.",
+              "Listen to the 5x5 lanterns, then answer all five sequences in the same breath.",
             transition:
               "You found the thread through the dark. A small note was waiting at the end for you.",
           },
@@ -562,22 +565,31 @@
       const cctx = coverCanvas.getContext("2d");
 
       let coverRaf = null;
-      const bokeh = Array.from({ length: 34 }, () => ({
+      let coverSize = { w: 0, h: 0 };
+      const bokeh = Array.from({ length: 24 }, () => ({
         x: Math.random(),
         y: Math.random(),
-        r: 2 + Math.random() * 8,
+        r: 2 + Math.random() * 6,
         vx: (Math.random() - 0.5) * 0.00025,
         vy: -0.00018 - Math.random() * 0.00035,
         phase: Math.random() * Math.PI * 2,
       }));
 
       function resizeCoverCanvas() {
-        const rect = coverCanvas.getBoundingClientRect();
+        const rect = coverCard.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width));
+        const h = Math.max(1, Math.round(rect.height));
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        coverCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
-        coverCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+
+        if (coverCanvas.width !== targetW || coverCanvas.height !== targetH) {
+          coverCanvas.width = targetW;
+          coverCanvas.height = targetH;
+          coverSize = { w, h };
+        }
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        return { w: rect.width, h: rect.height };
+        return coverSize;
       }
 
       function drawCover(time) {
@@ -587,7 +599,7 @@
         const bg = cctx.createRadialGradient(
           w * 0.5,
           h * 0.42,
-          20,
+          16,
           w * 0.5,
           h * 0.5,
           Math.max(w, h) * 0.72,
@@ -605,7 +617,7 @@
           10,
           w * 0.5,
           h * 0.46,
-          w * 0.46 * pulse,
+          Math.max(w, h) * 0.52 * pulse,
         );
         aura.addColorStop(0, "rgba(255, 219, 128, 0.34)");
         aura.addColorStop(0.5, "rgba(227, 186, 89, 0.11)");
@@ -645,26 +657,35 @@
         cctx.textAlign = "center";
         cctx.textBaseline = "middle";
 
-        const fontSize = Math.max(22, Math.min(42, w * 0.072));
+        const fontSize = Math.max(20, Math.min(36, w * 0.064));
         cctx.font = `italic 600 ${fontSize}px Georgia, "Times New Roman", serif`;
 
-        const glowBlur = 16 + 8 * Math.sin(time * 0.003);
+        const glowBlur = 14 + 6 * Math.sin(time * 0.003);
         cctx.shadowColor = "rgba(255, 214, 110, 0.95)";
         cctx.shadowBlur = glowBlur;
         cctx.fillStyle = "#fff3cc";
-        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.45);
+        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.42);
 
-        cctx.shadowBlur = 6;
+        cctx.shadowBlur = 5;
         cctx.fillStyle = "#f4cb6b";
-        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.45);
+        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.42);
 
         cctx.shadowBlur = 0;
-        cctx.font = `500 ${Math.max(12, Math.min(15, w * 0.032))}px system-ui, sans-serif`;
+        cctx.font = `500 ${Math.max(12, Math.min(14, w * 0.03))}px system-ui, sans-serif`;
         cctx.fillStyle = `rgba(246, 241, 228, ${0.55 + 0.3 * Math.sin(time * 0.004)})`;
-        cctx.fillText("Tap to open", w * 0.5, h * 0.72);
+        cctx.fillText("Tap to open", w * 0.5, h * 0.74);
         cctx.restore();
 
         coverRaf = requestAnimationFrame(drawCover);
+      }
+
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => {
+          if (!coverCard.classList.contains("hidden")) {
+            resizeCoverCanvas();
+          }
+        });
+        ro.observe(coverCard);
       }
 
       coverRaf = requestAnimationFrame(drawCover);
@@ -690,7 +711,7 @@
       const restartBtn = document.getElementById("restartBtn");
 
       document.getElementById("greeting").textContent =
-        `${CONFIG.recipient},`;
+        `Dear ${CONFIG.recipient},`;
       document.getElementById("message").textContent = CONFIG.message;
       document.getElementById("signature").innerHTML =
         `Warmly,<br />${CONFIG.sender}`;
@@ -835,7 +856,7 @@
         }
       }
 
-      // Stage 2: 5x5 Sequence Puzzles (6 rounds)
+      // Stage 2: 5x5 Sequence Puzzles (5 rounds)
       const seqGrid = document.getElementById("seqGrid");
       const seqRoundEl = document.getElementById("seqRound");
       const seqTimerEl = document.getElementById("seqTimer");
@@ -984,14 +1005,24 @@
       });
 
       restartBtn.addEventListener("click", () => {
-        stageDone = [false, false, false];
-        clinkInput.value = "";
-        clinkFeedback.textContent = "";
-        questShell.classList.add("hidden");
-        coverCard.classList.remove("hidden");
+        transitionBox.classList.remove("visible");
         stopMemTimer();
         stopSeqTimer();
-        coverRaf = requestAnimationFrame(drawCover);
+
+        if (currentStage === 0) {
+          stageDone[0] = false;
+          clinkInput.value = "";
+          clinkFeedback.textContent = "";
+          renderStage(0);
+        } else if (currentStage === 1) {
+          stageDone[1] = false;
+          startMemoryGame();
+        } else if (currentStage === 2) {
+          stageDone[2] = false;
+          startSeqGame();
+        } else if (currentStage === 3) {
+          renderStage(3);
+        }
       });
     </script>
   </body>
