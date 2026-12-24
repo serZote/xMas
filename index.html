@@ -491,7 +491,7 @@
     <script>
       const CONFIG = {
         coverText: "a little gift for my friend",
-        recipient: "My dear friend",
+        recipient: "",
         sender: "Minh",
         message:
           "Wishing you a peaceful, bright Christmas filled with good health, small joys, and a smooth start to the new year.",
@@ -690,7 +690,7 @@
       const restartBtn = document.getElementById("restartBtn");
 
       document.getElementById("greeting").textContent =
-        `Dear ${CONFIG.recipient},`;
+        `${CONFIG.recipient},`;
       document.getElementById("message").textContent = CONFIG.message;
       document.getElementById("signature").innerHTML =
         `Warmly,<br />${CONFIG.sender}`;
