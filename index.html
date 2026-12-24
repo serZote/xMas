@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Christmas Quest Card</title>
+    <style>
+      :root {
+        --bg-deep: #071310;
+        --bg-mid: #102a22;
+        --panel: rgba(11, 27, 22, 0.94);
+        --cream: #f6f1e4;
+        --ink: #18221d;
+        --muted: #b4c6be;
+        --gold: #e3ba59;
+        --crimson: #c63a2c;
+        --ok: #3ea376;
+        --radius: 18px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        color: var(--cream);
+        background: radial-gradient(
+          circle at 50% 0%,
+          #1b4335 0%,
+          var(--bg-mid) 45%,
+          var(--bg-deep) 100%
+        );
+        display: grid;
+        place-items: center;
+        padding: 12px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 600px;
+        max-height: 96dvh;
+        background: var(--panel);
+        border: 1px solid rgba(227, 186, 89, 0.32);
+        border-radius: 22px;
+        padding: 16px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* Canvas Cover Card */
+      .cover {
+        position: relative;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 360px;
+        max-height: calc(96dvh - 32px);
+        border-radius: var(--radius);
+        overflow: hidden;
+        border: 1px solid rgba(227, 186, 89, 0.45);
+        cursor: pointer;
+      }
+
+      canvas#coverCanvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* Quest Shell */
+      #questShell {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        flex: 1 1 auto;
+        gap: 10px;
+      }
+
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 7px;
+        flex: 0 0 auto;
+      }
+
+      .step-pill {
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(246, 241, 228, 0.16);
+        transition: background-color 0.25s ease;
+      }
+
+      .step-pill.active {
+        background: var(--gold);
+      }
+      .step-pill.done {
+        background: var(--ok);
+      }
+
+      .header-block {
+        flex: 0 0 auto;
+      }
+
+      .stage-label {
+        font-size: 0.74rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin-bottom: 2px;
+      }
+
+      h1 {
+        margin: 0 0 2px;
+        font-size: 1.2rem;
+        font-weight: 650;
+      }
+      .prompt {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.35;
+        font-size: 0.88rem;
+      }
+
+      .arena {
+        position: relative;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        border-radius: var(--radius);
+        overflow-y: auto;
+        border: 1px solid rgba(227, 186, 89, 0.25);
+        background: #0d1f19;
+      }
+
+      .stage-panel {
+        height: 100%;
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .quiz-box {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        justify-content: center;
+      }
+
+      .code-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      input.code-input {
+        flex: 1 1 160px;
+        min-width: 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(246, 241, 228, 0.25);
+        background: rgba(0, 0, 0, 0.25);
+        color: var(--cream);
+        font-size: 0.98rem;
+      }
+
+      .feedback {
+        min-height: 18px;
+        font-size: 0.86rem;
+        color: var(--gold);
+      }
+
+      /* 5x5 Memory with zoomed icons */
+      .memory-wrap {
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        height: 100%;
+        justify-content: space-between;
+      }
+
+      .memory-hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.84rem;
+        color: var(--muted);
+        flex: 0 0 auto;
+      }
+
+      .timer.danger {
+        color: #ff7b6b;
+        font-weight: 700;
+      }
+
+      .grid-5x5 {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+        width: 100%;
+        max-width: min(410px, 100%);
+        margin: 0 auto;
+        flex: 0 0 auto;
+      }
+
+      .tile-5 {
+        aspect-ratio: 1 / 1;
+        border-radius: 9px;
+        border: 1px solid rgba(227, 186, 89, 0.3);
+        background: #17352b;
+        color: var(--gold);
+        font-size: clamp(1.3rem, 4.2vw, 2rem);
+        line-height: 1;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        transition:
+          transform 0.14s ease,
+          background-color 0.14s ease;
+      }
+
+      .tile-5.revealed,
+      .tile-5.matched {
+        background: var(--cream);
+        color: var(--ink);
+        transform: scale(1.03);
+      }
+
+      .tile-5.free {
+        background: rgba(227, 186, 89, 0.22);
+        color: var(--gold);
+        font-size: clamp(1.45rem, 4.5vw, 2.15rem);
+        cursor: default;
+      }
+
+      .tile-5.matched {
+        outline: 2px solid var(--ok);
+      }
+
+      /* 5x5 Sequence Puzzles */
+      .seq-wrap {
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        height: 100%;
+        justify-content: space-between;
+      }
+
+      .seq-hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.84rem;
+        color: var(--muted);
+        flex: 0 0 auto;
+      }
+
+      .seq-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        width: 100%;
+        max-width: min(350px, 100%);
+        margin: 0 auto;
+        flex: 0 0 auto;
+      }
+
+      .seq-cell {
+        aspect-ratio: 1 / 1;
+        border-radius: 9px;
+        border: 1px solid rgba(227, 186, 89, 0.35);
+        background: #132c24;
+        cursor: pointer;
+        transition:
+          background-color 0.14s ease,
+          box-shadow 0.14s ease,
+          transform 0.12s ease;
+      }
+
+      .seq-cell.lit {
+        background: var(--gold);
+        box-shadow: 0 0 14px rgba(227, 186, 89, 0.8);
+        transform: scale(1.03);
+      }
+
+      .seq-cell.hit {
+        background: var(--ok);
+      }
+      .seq-cell.err {
+        background: var(--crimson);
+      }
+
+      .letter {
+        padding: 22px;
+        background: var(--cream);
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        height: 100%;
+      }
+
+      .letter h2 {
+        margin: 0;
+        color: var(--crimson);
+        font-size: 1.28rem;
+      }
+      .letter p {
+        margin: 0;
+        line-height: 1.6;
+        font-size: 0.98rem;
+      }
+      .letter .sign {
+        margin-top: 4px;
+        font-weight: 600;
+        text-align: right;
+      }
+
+      .transition-box {
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(246, 241, 228, 0.08);
+        border: 1px solid rgba(227, 186, 89, 0.28);
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex: 0 0 auto;
+      }
+
+      .transition-box.visible {
+        display: flex;
+      }
+      .transition-text {
+        margin: 0;
+        font-size: 0.86rem;
+        line-height: 1.35;
+      }
+
+      .footer-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.82rem;
+        color: var(--muted);
+        flex: 0 0 auto;
+      }
+
+      button.btn {
+        border: none;
+        border-radius: 10px;
+        padding: 8px 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        font-size: 0.88rem;
+      }
+
+      button.primary {
+        background: var(--gold);
+        color: var(--ink);
+      }
+      button.ghost {
+        background: rgba(246, 241, 228, 0.12);
+        color: var(--cream);
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <!-- Canvas Cover Card -->
+      <section
+        class="cover"
+        id="coverCard"
+        role="button"
+        tabindex="0"
+        aria-label="Open Christmas card"
+      >
+        <canvas id="coverCanvas"></canvas>
+      </section>
+
+      <!-- Quest Body -->
+      <div id="questShell" class="hidden">
+        <nav class="stepper" aria-label="Progress">
+          <div class="step-pill active" id="pill0"></div>
+          <div class="step-pill" id="pill1"></div>
+          <div class="step-pill" id="pill2"></div>
+          <div class="step-pill" id="pill3"></div>
+        </nav>
+
+        <div class="header-block">
+          <div class="stage-label" id="stageLabel">Puzzle 1 of 3</div>
+          <h1 id="stageTitle">Table Clinks Puzzle</h1>
+          <p class="prompt" id="stagePrompt">
+            Count the total number of clinks around the holiday table.
+          </p>
+        </div>
+
+        <section class="arena">
+          <!-- Stage 0: Riddle (no clue banner) -->
+          <div id="view0" class="stage-panel quiz-box">
+            <div style="font-size: 1.02rem; line-height: 1.55">
+              Eight friends sit around a holiday table. Everyone clinks glasses
+              once with every other friend. How many clinks happen in total?
+            </div>
+            <div class="code-row">
+              <input
+                class="code-input"
+                id="clinkInput"
+                type="text"
+                maxlength="6"
+                placeholder="Enter total clinks"
+              />
+              <button class="btn primary" id="clinkSubmit" type="button">
+                Check
+              </button>
+            </div>
+            <div class="feedback" id="clinkFeedback"></div>
+          </div>
+
+          <!-- Stage 1: 5x5 Zoomed Icon Memory (80s) -->
+          <div id="view1" class="stage-panel memory-wrap hidden">
+            <div class="memory-hud">
+              <span
+                >Pairs: <strong id="memPairs">0</strong> / 12 (center ⭐
+                free)</span
+              >
+              <span class="timer" id="memTimer">Time: 80s</span>
+            </div>
+            <div class="grid-5x5" id="grid5x5"></div>
+            <div class="feedback" id="memFeedback"></div>
+          </div>
+
+          <!-- Stage 2: 5x5 Sequence Puzzles (6 rounds) -->
+          <div id="view2" class="stage-panel seq-wrap hidden">
+            <div class="seq-hud">
+              <span>Puzzle: <strong id="seqRound">1</strong> / 6 (5x5)</span>
+              <span class="timer" id="seqTimer">Time: 50s</span>
+            </div>
+            <div class="seq-grid" id="seqGrid"></div>
+            <div class="feedback" id="seqFeedback">
+              Watch the lit cells, then repeat the exact order.
+            </div>
+          </div>
+
+          <!-- Stage 3: Final Greeting -->
+          <article id="view3" class="stage-panel letter hidden">
+            <h2 id="greeting">Dear Friend,</h2>
+            <p id="message">
+              Wishing you a peaceful, bright Christmas filled with good health,
+              small joys, and a smooth start to the new year.
+            </p>
+            <p class="sign" id="signature">Warmly,<br />Sender</p>
+          </article>
+        </section>
+
+        <div class="transition-box" id="transitionBox">
+          <p class="transition-text" id="transitionText"></p>
+          <button class="btn primary" id="nextBtn" type="button">
+            Continue
+          </button>
+        </div>
+
+        <div class="footer-bar">
+          <span id="statusText">Puzzle 1</span>
+          <button class="btn ghost" id="restartBtn" type="button">
+            Restart
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const CONFIG = {
+        coverText: "a little gift for my friend",
+        recipient: "My dear friend",
+        sender: "Minh",
+        message:
+          "Wishing you a peaceful, bright Christmas filled with good health, small joys, and a smooth start to the new year.",
+        clinkAnswer: "28",
+        memoryTimeLimit: 80,
+        icons12: [
+          "🎄",
+          "🔔",
+          "🕯️",
+          "❄️",
+          "🎁",
+          "🧦",
+          "⛄",
+          "🍪",
+          "🦌",
+          "⭐",
+          "🎶",
+          "🍷",
+        ],
+        seqGridN: 5,
+        seqPuzzles: [
+          { len: 2, hint: "Puzzle 1/6: 2 cells" },
+          { len: 3, hint: "Puzzle 2/6: 3 cells" },
+          { len: 4, hint: "Puzzle 3/6: 4 cells" },
+          { len: 5, hint: "Puzzle 4/6: 5 cells" },
+          { len: 6, hint: "Puzzle 5/6: 6 cells" },
+          { len: 6, hint: "Puzzle 6/6: 6 cells" },
+        ],
+        seqTimeLimit: 50,
+        stages: [
+          {
+            label: "Chapter I · The Table",
+            title: "Eight Glasses, One Toast",
+            prompt:
+              "Before the night settles, count how many chimes echo across the room.",
+            transition:
+              "Every toast leaves a warmth that lingers. Let's gather a few more small memories from this season.",
+          },
+          {
+            label: "Chapter II · The Keepsake",
+            title: "Twelve Familiar Keepsakes",
+            prompt:
+              "Turn over the winter tokens to bring each matching pair back together before 80s fades.",
+            transition:
+              "Like ornaments tucked in a box, the best moments stay close. Follow the quiet lights for one last step.",
+          },
+          {
+            label: "Chapter III · The Lanterns",
+            title: "Six Verses of Light",
+            prompt:
+              "Listen to the 5x5 lanterns, then answer all six sequences in the same breath.",
+            transition:
+              "You found the thread through the dark. A small note was waiting at the end for you.",
+          },
+          {
+            label: "Epilogue · The Letter",
+            title: "A Quiet Merry Christmas",
+            prompt:
+              "Unfolded at last, carrying a comfort that will always last.",
+            transition: "",
+          },
+        ],
+      };
+
+      const coverCard = document.getElementById("coverCard");
+      const questShell = document.getElementById("questShell");
+      const coverCanvas = document.getElementById("coverCanvas");
+      const cctx = coverCanvas.getContext("2d");
+
+      let coverRaf = null;
+      const bokeh = Array.from({ length: 34 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 2 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 0.00025,
+        vy: -0.00018 - Math.random() * 0.00035,
+        phase: Math.random() * Math.PI * 2,
+      }));
+
+      function resizeCoverCanvas() {
+        const rect = coverCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        coverCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        coverCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { w: rect.width, h: rect.height };
+      }
+
+      function drawCover(time) {
+        if (coverCard.classList.contains("hidden")) return;
+        const { w, h } = resizeCoverCanvas();
+
+        const bg = cctx.createRadialGradient(
+          w * 0.5,
+          h * 0.42,
+          20,
+          w * 0.5,
+          h * 0.5,
+          Math.max(w, h) * 0.72,
+        );
+        bg.addColorStop(0, "#1d4b3b");
+        bg.addColorStop(0.55, "#0f2920");
+        bg.addColorStop(1, "#06110d");
+        cctx.fillStyle = bg;
+        cctx.fillRect(0, 0, w, h);
+
+        const pulse = 0.85 + 0.15 * Math.sin(time * 0.0022);
+        const aura = cctx.createRadialGradient(
+          w * 0.5,
+          h * 0.46,
+          10,
+          w * 0.5,
+          h * 0.46,
+          w * 0.46 * pulse,
+        );
+        aura.addColorStop(0, "rgba(255, 219, 128, 0.34)");
+        aura.addColorStop(0.5, "rgba(227, 186, 89, 0.11)");
+        aura.addColorStop(1, "rgba(227, 186, 89, 0)");
+        cctx.fillStyle = aura;
+        cctx.fillRect(0, 0, w, h);
+
+        for (const p of bokeh) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -0.08) {
+            p.y = 1.08;
+            p.x = Math.random();
+          }
+          if (p.x < -0.08) p.x = 1.08;
+          if (p.x > 1.08) p.x = -0.08;
+
+          const alpha =
+            0.14 + 0.22 * (0.5 + 0.5 * Math.sin(time * 0.002 + p.phase));
+          const grad = cctx.createRadialGradient(
+            p.x * w,
+            p.y * h,
+            0,
+            p.x * w,
+            p.y * h,
+            p.r,
+          );
+          grad.addColorStop(0, `rgba(255, 236, 179, ${alpha * 1.4})`);
+          grad.addColorStop(1, "rgba(227, 186, 89, 0)");
+          cctx.fillStyle = grad;
+          cctx.beginPath();
+          cctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+          cctx.fill();
+        }
+
+        cctx.save();
+        cctx.textAlign = "center";
+        cctx.textBaseline = "middle";
+
+        const fontSize = Math.max(22, Math.min(42, w * 0.072));
+        cctx.font = `italic 600 ${fontSize}px Georgia, "Times New Roman", serif`;
+
+        const glowBlur = 16 + 8 * Math.sin(time * 0.003);
+        cctx.shadowColor = "rgba(255, 214, 110, 0.95)";
+        cctx.shadowBlur = glowBlur;
+        cctx.fillStyle = "#fff3cc";
+        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.45);
+
+        cctx.shadowBlur = 6;
+        cctx.fillStyle = "#f4cb6b";
+        cctx.fillText(CONFIG.coverText, w * 0.5, h * 0.45);
+
+        cctx.shadowBlur = 0;
+        cctx.font = `500 ${Math.max(12, Math.min(15, w * 0.032))}px system-ui, sans-serif`;
+        cctx.fillStyle = `rgba(246, 241, 228, ${0.55 + 0.3 * Math.sin(time * 0.004)})`;
+        cctx.fillText("Tap to open", w * 0.5, h * 0.72);
+        cctx.restore();
+
+        coverRaf = requestAnimationFrame(drawCover);
+      }
+
+      coverRaf = requestAnimationFrame(drawCover);
+
+      let currentStage = 0;
+      let stageDone = [false, false, false];
+      let memTimerId = null;
+      let memTimeLeft = CONFIG.memoryTimeLimit;
+
+      const views = [0, 1, 2, 3].map((i) =>
+        document.getElementById(`view${i}`),
+      );
+      const pills = [0, 1, 2, 3].map((i) =>
+        document.getElementById(`pill${i}`),
+      );
+      const stageLabel = document.getElementById("stageLabel");
+      const stageTitle = document.getElementById("stageTitle");
+      const stagePrompt = document.getElementById("stagePrompt");
+      const transitionBox = document.getElementById("transitionBox");
+      const transitionText = document.getElementById("transitionText");
+      const statusText = document.getElementById("statusText");
+      const nextBtn = document.getElementById("nextBtn");
+      const restartBtn = document.getElementById("restartBtn");
+
+      document.getElementById("greeting").textContent =
+        `Dear ${CONFIG.recipient},`;
+      document.getElementById("message").textContent = CONFIG.message;
+      document.getElementById("signature").innerHTML =
+        `Warmly,<br />${CONFIG.sender}`;
+
+      function openCard() {
+        if (coverRaf) cancelAnimationFrame(coverRaf);
+        coverCard.classList.add("hidden");
+        questShell.classList.remove("hidden");
+        renderStage(0);
+      }
+
+      coverCard.addEventListener("click", openCard);
+      coverCard.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openCard();
+        }
+      });
+
+      // Stage 0: Riddle
+      const clinkInput = document.getElementById("clinkInput");
+      const clinkFeedback = document.getElementById("clinkFeedback");
+      document.getElementById("clinkSubmit").addEventListener("click", () => {
+        const val = clinkInput.value.replace(/\D/g, "");
+        if (val === CONFIG.clinkAnswer) {
+          clinkFeedback.textContent = "Your math teacher would be proud!";
+          completeStage(0);
+        } else {
+          clinkFeedback.textContent =
+            "Well, remember what you learned in highschool!";
+        }
+      });
+
+      // Stage 1: 5x5 Zoomed Icon Memory (80s)
+      const grid5x5 = document.getElementById("grid5x5");
+      const memPairsEl = document.getElementById("memPairs");
+      const memTimerEl = document.getElementById("memTimer");
+      const memFeedback = document.getElementById("memFeedback");
+      let flipped = [];
+      let lockMem = false;
+      let matchedCount = 0;
+
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function stopMemTimer() {
+        if (memTimerId) {
+          clearInterval(memTimerId);
+          memTimerId = null;
+        }
+      }
+
+      function startMemoryGame() {
+        stopMemTimer();
+        memTimeLeft = CONFIG.memoryTimeLimit;
+        matchedCount = 0;
+        flipped = [];
+        lockMem = false;
+        memPairsEl.textContent = "0";
+        memFeedback.textContent = "";
+        memTimerEl.textContent = `Time: ${memTimeLeft}s`;
+        memTimerEl.classList.remove("danger");
+
+        const deck = shuffle([...CONFIG.icons12, ...CONFIG.icons12]);
+        const board = [...deck.slice(0, 12), "FREE", ...deck.slice(12)];
+        grid5x5.innerHTML = "";
+
+        board.forEach((icon, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          if (icon === "FREE") {
+            btn.className = "tile-5 free";
+            btn.textContent = "⭐";
+            btn.disabled = true;
+          } else {
+            btn.className = "tile-5";
+            btn.dataset.icon = icon;
+            btn.textContent = "✦";
+            btn.setAttribute("aria-label", `Card ${idx + 1}`);
+            btn.addEventListener("click", () => onFlip5(btn));
+          }
+          grid5x5.appendChild(btn);
+        });
+
+        memTimerId = setInterval(() => {
+          if (currentStage !== 1 || stageDone[1]) return;
+          memTimeLeft -= 1;
+          memTimerEl.textContent = `Time: ${Math.max(0, memTimeLeft)}s`;
+          if (memTimeLeft <= 15) memTimerEl.classList.add("danger");
+          if (memTimeLeft <= 0) {
+            stopMemTimer();
+            memFeedback.textContent =
+              "Guess your hands are still cold, let's do it again!";
+          }
+        }, 1000);
+      }
+
+      function onFlip5(btn) {
+        if (
+          lockMem ||
+          memTimeLeft <= 0 ||
+          btn.classList.contains("revealed") ||
+          btn.classList.contains("matched")
+        )
+          return;
+        btn.classList.add("revealed");
+        btn.textContent = btn.dataset.icon;
+        flipped.push(btn);
+        if (flipped.length < 2) return;
+
+        const [a, b] = flipped;
+        flipped = [];
+
+        if (a.dataset.icon === b.dataset.icon) {
+          a.classList.add("matched");
+          b.classList.add("matched");
+          a.disabled = true;
+          b.disabled = true;
+          matchedCount += 1;
+          memPairsEl.textContent = String(matchedCount);
+          if (matchedCount === CONFIG.icons12.length) {
+            stopMemTimer();
+            memFeedback.textContent =
+              "Sharp memory! Your parents are proud of having a smart kid!";
+            completeStage(1);
+          }
+        } else {
+          lockMem = true;
+          setTimeout(() => {
+            a.classList.remove("revealed");
+            b.classList.remove("revealed");
+            a.textContent = "✦";
+            b.textContent = "✦";
+            lockMem = false;
+          }, 500);
+        }
+      }
+
+      // Stage 2: 5x5 Sequence Puzzles (6 rounds)
+      const seqGrid = document.getElementById("seqGrid");
+      const seqRoundEl = document.getElementById("seqRound");
+      const seqTimerEl = document.getElementById("seqTimer");
+      const seqFeedback = document.getElementById("seqFeedback");
+
+      let seqTimerId = null;
+      let seqTimeLeft = CONFIG.seqTimeLimit;
+      let seqPuzzleIdx = 0;
+      let seqPattern = [];
+      let seqInputIndex = 0;
+      let seqPlayingBack = false;
+
+      function stopSeqTimer() {
+        if (seqTimerId) {
+          clearInterval(seqTimerId);
+          seqTimerId = null;
+        }
+      }
+
+      function buildSeqGrid() {
+        const n = CONFIG.seqGridN;
+        seqGrid.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+        seqGrid.innerHTML = "";
+        for (let i = 0; i < n * n; i++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "seq-cell";
+          cell.addEventListener("click", () => onSeqTap(i, cell));
+          seqGrid.appendChild(cell);
+        }
+      }
+
+      function playSeqPuzzle() {
+        const puzzle = CONFIG.seqPuzzles[seqPuzzleIdx];
+        const totalCells = CONFIG.seqGridN * CONFIG.seqGridN;
+        seqPattern = Array.from({ length: puzzle.len }, () =>
+          Math.floor(Math.random() * totalCells),
+        );
+        seqInputIndex = 0;
+        seqPlayingBack = true;
+        seqRoundEl.textContent = String(seqPuzzleIdx + 1);
+        seqFeedback.textContent = `${puzzle.hint} — watch the order.`;
+
+        const cells = [...seqGrid.children];
+        seqPattern.forEach((cellIdx, step) => {
+          setTimeout(
+            () => cells[cellIdx]?.classList.add("lit"),
+            step * 430 + 150,
+          );
+          setTimeout(
+            () => {
+              cells[cellIdx]?.classList.remove("lit");
+              if (step === seqPattern.length - 1) {
+                seqPlayingBack = false;
+                seqFeedback.textContent = "Your turn—tap in order.";
+              }
+            },
+            step * 430 + 360,
+          );
+        });
+      }
+
+      function onSeqTap(idx, cell) {
+        if (seqPlayingBack || stageDone[2] || seqTimeLeft <= 0) return;
+
+        if (idx === seqPattern[seqInputIndex]) {
+          cell.classList.add("hit");
+          setTimeout(() => cell.classList.remove("hit"), 150);
+          seqInputIndex += 1;
+
+          if (seqInputIndex === seqPattern.length) {
+            if (seqPuzzleIdx + 1 >= CONFIG.seqPuzzles.length) {
+              stopSeqTimer();
+              seqFeedback.textContent = "Now you should be proud of yourself!";
+              completeStage(2);
+            } else {
+              seqPuzzleIdx += 1;
+              seqPlayingBack = true;
+              setTimeout(playSeqPuzzle, 480);
+            }
+          }
+        } else {
+          cell.classList.add("err");
+          setTimeout(() => cell.classList.remove("err"), 250);
+          seqFeedback.textContent = "Wrong cell—replaying this puzzle.";
+          seqPlayingBack = true;
+          setTimeout(playSeqPuzzle, 500);
+        }
+      }
+
+      function startSeqGame() {
+        stopSeqTimer();
+        buildSeqGrid();
+        seqPuzzleIdx = 0;
+        seqTimeLeft = CONFIG.seqTimeLimit;
+        seqTimerEl.textContent = `Time: ${seqTimeLeft}s`;
+        seqTimerEl.classList.remove("danger");
+
+        seqTimerId = setInterval(() => {
+          if (currentStage !== 2 || stageDone[2]) return;
+          seqTimeLeft -= 1;
+          seqTimerEl.textContent = `Time: ${Math.max(0, seqTimeLeft)}s`;
+          if (seqTimeLeft <= 10) seqTimerEl.classList.add("danger");
+          if (seqTimeLeft <= 0) {
+            stopSeqTimer();
+            seqPlayingBack = true;
+            seqFeedback.textContent =
+              "Don't worry, let's try again from the start.";
+          }
+        }, 1000);
+
+        playSeqPuzzle();
+      }
+
+      function completeStage(idx) {
+        if (stageDone[idx]) return;
+        stageDone[idx] = true;
+        transitionText.textContent = CONFIG.stages[idx].transition;
+        transitionBox.classList.add("visible");
+      }
+
+      function renderStage(idx) {
+        currentStage = idx;
+        transitionBox.classList.remove("visible");
+        views.forEach((v, i) => v.classList.toggle("hidden", i !== idx));
+        pills.forEach((p, i) => {
+          p.classList.toggle("active", i === idx);
+          p.classList.toggle("done", i < idx);
+        });
+
+        const meta = CONFIG.stages[idx];
+        stageLabel.textContent = meta.label;
+        stageTitle.textContent = meta.title;
+        stagePrompt.textContent = meta.prompt;
+        statusText.textContent = meta.label;
+
+        stopMemTimer();
+        stopSeqTimer();
+
+        if (idx === 1) startMemoryGame();
+        if (idx === 2) startSeqGame();
+      }
+
+      nextBtn.addEventListener("click", () => {
+        if (currentStage < 3) renderStage(currentStage + 1);
+      });
+
+      restartBtn.addEventListener("click", () => {
+        stageDone = [false, false, false];
+        clinkInput.value = "";
+        clinkFeedback.textContent = "";
+        questShell.classList.add("hidden");
+        coverCard.classList.remove("hidden");
+        stopMemTimer();
+        stopSeqTimer();
+        coverRaf = requestAnimationFrame(drawCover);
+      });
+    </script>
+  </body>
+</html>
